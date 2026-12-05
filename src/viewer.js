@@ -123,16 +123,57 @@ let focusedPresetNodes = [];
 let loadedLayerSummary;
 let labelTextures = new Map();
 
-const presetBrowser = createPresetBrowser((url, cells = []) => {
-  if (loadingInProgress) return;
-  urlInput.value = url;
-  if (loadedSourceUrl === normalizeGdsUrl(url) && GDS.root_node) {
-    focusPresetCells(cells);
-    presetBrowser.setActive(loadedSourceUrl, cells);
-    return;
+// Catalog circuits hidden in the loaded chip, matched through the GDS
+// reference hierarchy so only those instances (and their subtrees) vanish.
+let hiddenPresetUrl = null;
+let hiddenPresetCells = [];
+const HIDDEN_INSTANCE_MATRIX = new THREE.Matrix4().makeScale(0, 0, 0);
+const presetBrowser = createPresetBrowser(
+  (url, cells = []) => {
+    if (loadingInProgress) return;
+    urlInput.value = url;
+    if (loadedSourceUrl === normalizeGdsUrl(url) && GDS.root_node) {
+      focusPresetCells(cells);
+      presetBrowser.setActive(loadedSourceUrl, cells);
+      return;
+    }
+    loadGDS(url, cells);
+  },
+  (url, cells) => {
+    hiddenPresetUrl = normalizeGdsUrl(url);
+    hiddenPresetCells = cells;
+    if (loadedSourceUrl === hiddenPresetUrl && GDS.root_node) {
+      applyHiddenPresetCells();
+      return;
+    }
+    if (loadingInProgress) return;
+    urlInput.value = url;
+    loadGDS(url);
+  },
+);
+
+function applyHiddenPresetCells() {
+  if (!GDS.root_node || !scene_root_group) return;
+  const cells = hiddenPresetUrl === loadedSourceUrl ? hiddenPresetCells : [];
+  const hiddenRoots = new Set(cells.length ? resolvePresetNodes(GDS.root_node, cells).nodes : []);
+  const memo = new Map();
+  const isHidden = (node) => {
+    if (!node || !hiddenRoots.size) return false;
+    if (!memo.has(node)) memo.set(node, hiddenRoots.has(node) || isHidden(node.parent));
+    return memo.get(node);
+  };
+  for (const mesh of Object.values(GDS.meshes)) {
+    const instanced = mesh.threejs_instanced_mesh;
+    if (!instanced || !mesh.instances.length) continue;
+    mesh.instances.forEach((instance, j) =>
+      instanced.setMatrixAt(j, isHidden(instance.node) ? HIDDEN_INSTANCE_MATRIX : instance.matrix),
+    );
+    instanced.instanceMatrix.needsUpdate = true;
   }
-  loadGDS(url, cells);
-});
+  scene_root_group.traverse((object) => {
+    if (object.isSprite && object.userData.node) object.visible = !isHidden(object.userData.node);
+  });
+}
 function setLoadingInProgress(value) {
   loadingInProgress = value;
   presetBrowser.setBusy(value);
@@ -327,6 +368,11 @@ gdsProcessorWorker.addEventListener('message', function (event) {
       history.replaceState(null, '', pageUrl);
       const sourceUrl = pendingSourceUrl ? normalizeGdsUrl(pendingSourceUrl) : null;
       loadedSourceUrl = sourceUrl;
+      if (hiddenPresetUrl !== sourceUrl) {
+        hiddenPresetUrl = null;
+        hiddenPresetCells = [];
+      }
+      applyHiddenPresetCells();
       presetBrowser.setActive(sourceUrl, pendingFocusCells);
       setText(loadingStatus, 'blank');
       urlForm.hidden = true;
@@ -2083,7 +2129,7 @@ function buildLabelsScene() {
       });
       const sprite = new THREE.Sprite(material);
       sprite.position.set(label.x, label.y, label.z).applyMatrix4(node.world_matrix);
-      sprite.userData = { layerName: layer.name, baseZ: sprite.position.z };
+      sprite.userData = { layerName: layer.name, baseZ: sprite.position.z, node };
       const { scale, offset } = spacingTransform(layer.name);
       sprite.position.z = sprite.userData.baseZ * scale + offset;
       sprite.scale.set(Math.max(2, label.text.length * 1.1), 2, 1);
@@ -2116,6 +2162,7 @@ function buildScene(node, reset_camera = true) {
 
   buildMeshesScene(GDS.root_node, main_matrix);
   buildLabelsScene();
+  applyHiddenPresetCells();
   updateSceneLighting();
 
   // // Test for checking nodes bounding boxes

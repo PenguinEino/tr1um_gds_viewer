@@ -339,6 +339,39 @@
   border-radius: 6px;
   font-size: 15px;
 }
+.preset-circuit-hide {
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #97a5b7;
+  cursor: pointer;
+}
+.preset-circuit-hide svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.preset-circuit-hide:hover {
+  background: #303741;
+  color: #dce4ef;
+}
+.preset-circuit-hide[aria-pressed='true'] {
+  color: #f0a35e;
+}
+.preset-circuit-hide:disabled {
+  cursor: progress;
+}
+.hidden-circuit .preset-circuit-focus {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
 .preset-circuit-source:hover {
   background: #303741;
   color: #dce4ef;

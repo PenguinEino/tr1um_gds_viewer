@@ -3,7 +3,13 @@
 import { GDS_PRESETS } from './gds_presets.js';
 import { t, setText } from './i18n.js';
 
-export function createPresetBrowser(onLoad) {
+const EYE_OPEN =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_CLOSED =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+
+// onHide(url, cells) receives every cell currently hidden in that chip.
+export function createPresetBrowser(onLoad, onHide) {
   const list = document.getElementById('presetList');
   const search = document.getElementById('presetSearch');
   const empty = document.getElementById('presetEmpty');
@@ -42,6 +48,7 @@ export function createPresetBrowser(onLoad) {
     members.className = 'preset-members';
     const groups = new Map();
     const focusButtons = [];
+    const hideButtons = [];
     for (const member of preset.members) {
       const key = JSON.stringify([member.design, member.cells]);
       if (!groups.has(key)) groups.set(key, { ...member, names: [] });
@@ -77,7 +84,21 @@ export function createPresetBrowser(onLoad) {
       source.rel = 'noopener noreferrer';
       source.dataset.i18nAria = 'Circuit source';
       source.setAttribute('aria-label', t('Circuit source'));
-      row.append(focus, source);
+      const hide = document.createElement('button');
+      hide.type = 'button';
+      hide.className = 'preset-circuit-hide';
+      const target = { button: hide, cells: circuit.cells, hidden: false };
+      hideButtons.push(target);
+      setHidden(target, false);
+      hide.addEventListener('click', () => {
+        setHidden(target, !target.hidden);
+        onHide(
+          preset.url,
+          hideButtons.filter((item) => item.hidden).flatMap((item) => item.cells),
+        );
+      });
+      target.row = row;
+      row.append(focus, hide, source);
       members.append(row);
     }
     const footer = document.createElement('div');
@@ -101,6 +122,7 @@ export function createPresetBrowser(onLoad) {
       card,
       open,
       focusButtons,
+      hideButtons,
       searchText:
         `${preset.name} ${preset.description} ${preset.members.map((m) => m.name).join(' ')}`.toLocaleLowerCase(),
     };
@@ -116,19 +138,29 @@ export function createPresetBrowser(onLoad) {
     empty.hidden = count !== 0;
     document.getElementById('presetCount').textContent = String(count);
   }
+  function setHidden(target, hidden) {
+    target.hidden = hidden;
+    target.button.innerHTML = hidden ? EYE_CLOSED : EYE_OPEN;
+    target.button.setAttribute('aria-pressed', String(hidden));
+    target.button.dataset.i18nAria = hidden ? 'Show circuit' : 'Hide circuit';
+    target.button.setAttribute('aria-label', t(target.button.dataset.i18nAria));
+    target.button.title = t(target.button.dataset.i18nAria);
+    target.row?.classList.toggle('hidden-circuit', hidden);
+  }
   search.addEventListener('input', filter);
   filter();
   return {
     setBusy(busy) {
-      for (const { open, focusButtons } of entries) {
+      for (const { open, focusButtons, hideButtons } of entries) {
         open.disabled = busy;
-        for (const { button } of focusButtons) button.disabled = busy;
+        for (const { button } of [...focusButtons, ...hideButtons]) button.disabled = busy;
       }
       list.setAttribute('aria-busy', String(busy));
     },
     setActive(url, cells = []) {
-      for (const { preset, card, open, focusButtons } of entries) {
+      for (const { preset, card, open, focusButtons, hideButtons } of entries) {
         const active = preset.url === url;
+        if (!active) for (const target of hideButtons) if (target.hidden) setHidden(target, false);
         card.classList.toggle('active', active);
         open.setAttribute('aria-pressed', String(active));
         for (const target of focusButtons) {

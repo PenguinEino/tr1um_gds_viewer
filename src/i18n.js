@@ -18,6 +18,8 @@ const messages = {
   'Community links': ['関連リンク', 'Community links', '相关链接'],
   'Source repository': ['GitHub · ソースコード', 'GitHub · Source code', 'GitHub · 源代码'],
   Licenses: ['ライセンス', 'License', '许可证'],
+  'Hide circuit': ['この回路を非表示', 'Hide this circuit', '隐藏此电路'],
+  'Show circuit': ['この回路を再表示', 'Show this circuit', '显示此电路'],
   'Circuit source': ['回路のリポジトリを開く', 'Open circuit repository', '打开电路仓库'],
   'Circuit not found': [
     '該当セルが見つかりません：{cells}',
