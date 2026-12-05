@@ -369,7 +369,7 @@ function init() {
     view_angle: '3D',
     shadows: PDK === 'TR-1um',
     layer_patterns: true,
-    layer_spacing: 2,
+    layer_spacing: 12,
     filler_cells: true,
     top_cell_geometry: true,
     layers: [],
@@ -772,7 +772,7 @@ function initGUI() {
     .onChange(setViewMode);
   if (PDK === 'TR-1um') {
     guiViewSettings
-      .add(viewSettings, 'layer_spacing', 0.25, 3, 0.05)
+      .add(viewSettings, 'layer_spacing', 0.25, 50, 0.05)
       .name(t('Layer spacing ×'))
       .onChange(updateLayerSpacing);
     guiViewSettings
@@ -1575,8 +1575,9 @@ function turnOffHighlight() {
 
 function getCameraPositionForFitInView(bounding_box, new_position) {
   const center = bounding_box.getCenter(new THREE.Vector3());
-  // Both modes start in the original Top orientation (+Y up, looking down Z).
-  const direction = new THREE.Vector3(0, 0, 1);
+  // 2D looks straight down Z. 3D starts tilted ~27° from the south so the
+  // layer stack reads as 3D at a glance; +Y stays up on screen.
+  const direction = new THREE.Vector3(0, -0.5, 1).normalize();
   if (camera.isOrthographicCamera) {
     const size = bounding_box.getSize(new THREE.Vector3());
     const aspect = getRenderWidth() / window.innerHeight;

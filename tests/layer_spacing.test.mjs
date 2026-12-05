@@ -10,7 +10,7 @@ function bounds(name, factor) {
 }
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-10, `${a} != ${b}`);
 
-for (const factor of [0.25, 0.5, 1, 2, 3]) {
+for (const factor of [0.25, 0.5, 1, 2, 3, 12, 50]) {
   test(`contacts remain joined and slabs keep their thickness at ${factor}x`, () => {
     for (const [lower, upper] of [
       ['CO', 'M1'],
